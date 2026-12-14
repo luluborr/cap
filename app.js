@@ -8,8 +8,9 @@
 const KEY = 'cap-data-v1';
 const YEAR_KEY = 'cap-year';
 const STATS_KEY = 'cap-stats-seg';
+const CAMPS = ['Camp de base', 'Camp d’altitude', 'Grand sommet'];
 const TIERS = [8000, 10000, 12000];
-const APP_VERSION = '2026-12-14.6';
+const APP_VERSION = '2026-12-14.7';
 
 const TYPES = {
   immo:     { label: 'Dossier immo',  long: 'Dossier immobilier',        icon: 'house',     color: 'var(--c3)' },
@@ -135,6 +136,33 @@ function ringSVG(pct, goal) {
     <div class="ring-label"><div>${Math.round(pct * 100)}%<small>de l'objectif</small></div></div>`;
 }
 
+/* La montagne de l'accueil : le grimpeur monte le long de l'arête, le drapeau au sommet = objectif annuel */
+const RIDGE = [[6, 98], [22, 78], [30, 83], [45, 55], [53, 60], [72, 14]];
+function pointAt(frac) {
+  const segs = []; let total = 0;
+  for (let i = 1; i < RIDGE.length; i++) { const [x1, y1] = RIDGE[i - 1], [x2, y2] = RIDGE[i]; const l = Math.hypot(x2 - x1, y2 - y1); segs.push([x1, y1, x2, y2, l]); total += l; }
+  let d = Math.max(0, Math.min(1, frac)) * total;
+  for (const [x1, y1, x2, y2, l] of segs) { if (d <= l) { const k = l ? d / l : 0; return { x: x1 + (x2 - x1) * k, y: y1 + (y2 - y1) * k, total }; } d -= l; }
+  return { x: RIDGE[RIDGE.length - 1][0], y: RIDGE[RIDGE.length - 1][1], total };
+}
+function mountainSVG(pct, goal) {
+  const p = Math.min(pct, 1), at = pointAt(p), len = pointAt(0).total;
+  const path = 'M' + RIDGE.map(q => q.join(' ')).join(' L');
+  const camps = TIERS.filter(t => t < goal).map(t => { const c = pointAt(t / goal); return `<circle class="mt-camp ${pct >= t / goal ? 'on' : ''}" cx="${c.x}" cy="${c.y}" r="2.6"/>`; }).join('');
+  const top = p >= 1;
+  return `<svg viewBox="0 0 120 108" class="mt" aria-hidden="true">
+    <path class="mt-back" d="M58 100 L92 40 L100 48 L118 100 Z"/>
+    <path class="mt-body" d="M2 100 ${RIDGE.map(q => 'L' + q.join(' ')).join(' ')} L84 34 L91 42 L114 100 Z"/>
+    <path class="mt-snow" d="M72 14 L80 28 L75 26 L71 31 L67 26 L63 29 Z"/>
+    <path class="mt-track" d="${path}"/>
+    <path class="mt-fill" d="${path}" stroke-dasharray="${len}" stroke-dashoffset="${len}" data-target="${len * (1 - p)}"/>
+    ${camps}
+    <g class="mt-flag ${top ? 'on' : ''}"><line x1="72" y1="14" x2="72" y2="1"/><path d="M72 1 L82 4.5 L72 8 Z"/></g>
+    <g class="mt-climber" style="transform:translate(6px,98px)" data-to="translate(${at.x}px,${at.y}px)"><circle r="4.4"/></g>
+  </svg>
+  <div class="mt-label"><strong>${Math.round(pct * 100)}%</strong><small>${top ? 'sommet atteint' : 'de l’ascension'}</small></div>`;
+}
+
 function renderHome() {
   const y = state.year, goal = goalOf(y), list = dealsOf(y), units = sum(list);
   $('#home-eyebrow').textContent = `Objectif ${y} : ${fmt(goal)} unités`;
@@ -142,9 +170,10 @@ function renderHome() {
   animateNumber($('#hero-units'), units);
   const net = netTotal(y);
   $('#hero-sub').textContent = net ? `${fmt(net)} unités nettes encaissées` : `${list.length} affaire${list.length > 1 ? 's' : ''} signée${list.length > 1 ? 's' : ''}`;
-  $('#hero-ring').innerHTML = ringSVG(goal ? units / goal : 0, goal);
+  $('#hero-ring').innerHTML = mountainSVG(goal ? units / goal : 0, goal);
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    const f = $('#hero-ring .ring-fill'); if (f) f.style.strokeDashoffset = f.dataset.target;
+    const f = $('#hero-ring .mt-fill'); if (f) f.style.strokeDashoffset = f.dataset.target;
+    const c = $('#hero-ring .mt-climber'); if (c) c.style.transform = c.dataset.to;
   }));
 
   // Carte du mois
@@ -158,7 +187,7 @@ function renderHome() {
       <span class="mc-chev">${icon('chevronRight', 18)}</span></div>
     <div class="mc-bar"><i style="width:${p * 100}%" class="${reached ? 'done' : ''}"></i></div>
     <div class="mc-foot"><span><strong>${fmt(done)}</strong> réalisées</span>
-      <span>${reached ? 'Objectif du mois atteint !' : 'encore ' + fmt(target - done)}</span></div>
+      <span>${reached ? 'Sommet du mois atteint !' : 'encore ' + fmt(target - done)}</span></div>
     ${mnet != null ? `<div class="mc-net">${icon('wallet', 15)} ${fmt(mnet)} unités nettes encaissées</div>` : ''}`;
   $('#month-card').onclick = () => openMonth(y, m);
 
@@ -180,7 +209,7 @@ function renderHome() {
     html = `<div class="pace-icon good">${icon('flag', 22)}</div><div><div class="pace-big">${fmt(goal / 12)} unités par mois</div><div class="pace-sub">C'est le rythme moyen pour atteindre ${fmt(goal)} en ${y}. ${cheer('future')}</div></div>`;
   } else {
     const ok = units >= goal;
-    html = `<div class="pace-icon ${ok ? 'good' : 'late'}">${icon(ok ? 'trophy' : 'flag', 22)}</div><div><div class="pace-big">${ok ? 'Objectif atteint' : 'Année terminée'}</div><div class="pace-sub">${fmt(units)} unités sur ${fmt(goal)}.</div></div>`;
+    html = `<div class="pace-icon ${ok ? 'good' : 'late'}">${icon('flag', 22)}</div><div><div class="pace-big">${ok ? 'Sommet atteint' : 'Année terminée'}</div><div class="pace-sub">${fmt(units)} unités sur ${fmt(goal)}.</div></div>`;
   }
   $('#pace-card').innerHTML = html;
 
@@ -190,8 +219,8 @@ function renderHome() {
   // Paliers
   $('#tiers').innerHTML = TIERS.map(t => {
     const ok = units >= t, pr = Math.min(1, units / t);
-    return `<div class="tier ${ok ? 'done' : ''}"><div class="tier-badge">${icon(ok ? 'trophy' : 'lock', 20)}</div>
-      <div class="tier-num">${fmt(t)}</div><div class="tier-sub">${ok ? 'Atteint !' : 'encore ' + fmt(t - units)}</div>
+    return `<div class="tier ${ok ? 'done' : ''}"><div class="tier-badge">${icon(ok ? 'flag' : 'lock', 20)}</div>
+      <div class="tier-num">${fmt(t)}</div><span class="tier-alt">${CAMPS[TIERS.indexOf(t)]}</span><div class="tier-sub">${ok ? 'Atteint !' : 'encore ' + fmt(t - units)}</div>
       <div class="tier-bar"><i style="width:${pr * 100}%"></i></div></div>`;
   }).join('');
 
@@ -312,6 +341,32 @@ function defaultSel(y, brut) {
   for (let i = 0; i < 12; i++) if (brut[i] || netOf(y, i) != null) m = i;
   return m >= 0 ? m : focusMonth(y);
 }
+/* Profil d'altitude : le cumul de l'année comme une montée, avec les camps et le sommet (objectif annuel) */
+function ascentSVG(y, brut, last) {
+  const goal = goalOf(y), W = 320, H = 170, L = 8, R = 312, T = 22, B = 150;
+  let c = 0; const cum = brut.map(v => (c += v));
+  const top = Math.max(goal, cum[11]) * 1.1;
+  const X = i => L + (R - L) * (i + 1) / 12, Yv = v => B - (B - T) * v / top;
+  const upto = Math.min(last, 11);
+  const pts = [[L, B], ...cum.slice(0, upto + 1).map((v, i) => [X(i), Yv(v)])];
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const area = upto >= 0 ? line + ` L${X(upto).toFixed(1)} ${B} Z` : '';
+  const camps = TIERS.filter(t => t < goal).map((t, i) => {
+    const yy = Yv(t), name = CAMPS[TIERS.indexOf(t)];
+    return `<line class="as-camp ${cum[11] >= t ? 'on' : ''}" x1="${L}" x2="${R}" y1="${yy}" y2="${yy}"/><text class="as-camp-t" x="${L + 2}" y="${yy - 4}">${name} · ${fmt(t)}</text>`;
+  }).join('');
+  const goalLine = `<line class="as-camp as-goal ${cum[11] >= goal ? 'on' : ''}" x1="${L}" x2="${R}" y1="${Yv(goal)}" y2="${Yv(goal)}"/><text class="as-camp-t" x="${L + 2}" y="${Yv(goal) - 4}">Sommet · ${fmt(goal)} ⚑</text>`;
+  const now = upto >= 0 ? `<circle class="as-now" cx="${X(upto)}" cy="${Yv(cum[upto])}" r="5"/><text class="as-now-t" x="${Math.min(X(upto), R - 60)}" y="${Yv(cum[upto]) - 10}" text-anchor="middle">${fmt(cum[upto])}</text>` : '';
+  const months = MONTHS.map((m, i) => i % 2 ? '' : `<text class="as-m" x="${X(i)}" y="${H - 4}" text-anchor="middle">${['jan', 'fév', 'mar', 'avr', 'mai', 'juin', 'juil', 'août', 'sep', 'oct', 'nov', 'déc'][i]}</text>`).join('');
+  const pct = goal ? Math.round((cum[upto] || 0) / goal * 100) : 0;
+  return `<svg viewBox="0 0 ${W} ${H}" class="ascent" role="img" aria-label="Cumul ${y} : ${fmt(cum[upto] || 0)} unités sur ${fmt(goal)}">
+    <defs><linearGradient id="asg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3bd5a" stop-opacity=".55"/><stop offset="1" stop-color="#e3bd5a" stop-opacity=".04"/></linearGradient></defs>
+    ${camps}${goalLine}
+    <line class="as-ideal" x1="${L}" y1="${B}" x2="${R}" y2="${Yv(goal)}"/>
+    ${area ? `<path d="${area}" fill="url(#asg)"/><path class="as-line" d="${line}"/>` : ''}${now}${months}
+  </svg><p class="ascent-sub">${upto < 0 ? 'L’ascension n’a pas encore commencé.' : `${pct} % de la montée · ${cum[upto] >= goal ? 'drapeau planté !' : `encore ${fmt(goal - cum[upto])} unités jusqu’au sommet`}`}</p>`;
+}
+
 function renderStats() {
   const y = state.year, list = dealsOf(y), brut = brutByMonth(y), last = lastMonthOf(y);
   if (state.sel == null || state.selYear !== y) { state.sel = defaultSel(y, brut); state.selYear = y; }
@@ -323,6 +378,7 @@ function renderStats() {
 
   if (state.seg === 'brut') {
     const goals = Array.from({ length: 12 }, (_, m) => monthTarget(y, m));
+    $('#ascent').innerHTML = ascentSVG(y, brut, last);
     $('#brut-chart').innerHTML = barChart([{ values: brut, cls: 'ch-bar' }], { goals, sel, label: 'Unités brutes par mois' });
     const t = goals[sel], v = brut[sel];
     $('#brut-readout').innerHTML = `<span class="ro-month">${cap1(MONTHS[sel])}</span>
@@ -517,9 +573,9 @@ $('#sheet-save').addEventListener('click', () => {
   const monthHit = target && beforeMonth < target && afterMonth >= target;
   const newRecord = recordBefore > 0 && afterMonth > recordBefore && beforeMonth <= recordBefore;
   const streakAfter = streak();
-  if (crossed.length) { celebrate(true); toast(`Palier ${fmt(crossed[crossed.length - 1])} atteint !`); }
-  else if (newRecord) { celebrate(true); toast(`Nouveau record : ${fmt(afterMonth)} unités en ${MONTHS[m]} !`); }
-  else if (monthHit) { celebrate(false); toast(streakAfter > 1 && streakAfter > streakBefore ? `Objectif ${de(m)} atteint · ${streakAfter} mois d'affilée !` : `Objectif ${de(m)} atteint !`); }
+  if (crossed.length) { celebrate(true); toast(`${CAMPS[TIERS.indexOf(crossed[crossed.length - 1])]} atteint : ${fmt(crossed[crossed.length - 1])} unités !`); }
+  else if (newRecord) { celebrate(true); toast(`Record d’altitude : ${fmt(afterMonth)} unités en ${MONTHS[m]} !`); }
+  else if (monthHit) { celebrate(false); toast(streakAfter > 1 && streakAfter > streakBefore ? `Sommet ${de(m)} atteint · ${streakAfter} mois d'affilée !` : `Sommet ${de(m)} atteint !`); }
   else if (isNew && rec.type === 'immo') { celebrate(false); toast('Un dossier immobilier de plus !'); }
   else toast(isNew ? `+${fmt(rec.units)} unités` : 'Affaire modifiée');
   if (navigator.vibrate) navigator.vibrate(crossed.length || monthHit ? [30, 60, 30] : 20);
@@ -541,9 +597,9 @@ $('#toast-action').addEventListener('click', () => { const f = toastFn; $('#toas
 
 /* Encouragements : une phrase par jour, qui change selon le rythme */
 const CHEERS = {
-  ahead: ['Continue comme ça.', 'Tu as de la marge : profites-en pour semer.', 'Belle dynamique, garde le cap.', 'C’est le moment de demander une recommandation.', 'Le travail paie. On ne lâche rien.'],
-  behind: ['Un dossier immobilier et ça repart.', 'Une bonne semaine suffit à recoller.', 'Qui pourrais-tu relancer aujourd’hui ?', 'Pas de panique : un mois se joue souvent sur la fin.', 'Chaque rendez-vous compte.'],
-  future: ['L’année n’a pas commencé : prépare tes rendez-vous.', 'Fixe ton objectif de janvier pour démarrer fort.', 'Nouvelle année, nouveaux records.'],
+  ahead: ['Tu es devant la cordée. Garde le rythme.', 'Belle avance : profites-en pour semer les rendez-vous de demain.', 'Le sommet se rapproche. On ne lâche rien.', 'Bon moment pour demander une recommandation.', 'Pas après pas, ça monte.'],
+  behind: ['Un dossier immobilier, et c’est un bon bout de pente en moins.', 'Une bonne semaine suffit à recoller à la cordée.', 'Qui pourrais-tu relancer aujourd’hui ?', 'En montagne aussi, tout se joue souvent dans la dernière montée.', 'Chaque rendez-vous est un pas de plus vers le sommet.'],
+  future: ['L’ascension n’a pas commencé : prépare ton sac et tes rendez-vous.', 'Fixe ton objectif de janvier pour partir fort.', 'Nouvelle année, nouveau sommet.'],
 };
 function cheer(kind) {
   const list = CHEERS[kind], d = new Date();
@@ -578,8 +634,8 @@ function streak() {
 function renderBadges() {
   const s = streak(), best = bestMonth();
   let h = '';
-  if (s > 0) h += `<div class="badge flame">${icon('flame', 18)}<span><strong>${s} mois</strong> d'affilée à l'objectif</span></div>`;
-  if (best.v > 0) h += `<div class="badge gold">${icon('star', 18)}<span>Record : <strong>${fmt(best.v)}</strong> en ${keyLabel(best.k)}</span></div>`;
+  if (s > 0) h += `<div class="badge flame">${icon('flame', 18)}<span><strong>${s} mois</strong> d'affilée au sommet</span></div>`;
+  if (best.v > 0) h += `<div class="badge gold">${icon('star', 18)}<span>Record d’altitude : <strong>${fmt(best.v)}</strong> en ${keyLabel(best.k)}</span></div>`;
   $('#badges').innerHTML = h;
   $('#badges').hidden = !h;
 }
@@ -629,16 +685,16 @@ function openBilan(y, m) {
   const ytd = (() => { let s = 0; const t = monthTotals(); for (let i = 0; i <= m; i++) s += t[mkey(y, i)] || 0; return s; })();
 
   let title, msg;
-  if (pct >= 1.2) { title = 'Un mois exceptionnel.'; msg = `Tu as dépassé ton objectif de ${Math.round((pct - 1) * 100)} %. Ce genre de mois se prépare : garde la même énergie pour ${MONTHS[nmo]}.`; }
-  else if (pct >= 1) { title = 'Objectif atteint.'; msg = `Contrat rempli pour ${MONTHS[m]}. Le plus dur maintenant : recommencer en ${MONTHS[nmo]}.`; }
-  else if (pct >= .7) { title = 'Pas loin du tout.'; msg = `Il manquait ${fmt(goal - v)} unités. Un rendez-vous de plus et c’était dans la poche. On remet ça en ${MONTHS[nmo]}.`; }
-  else if (v > 0) { title = 'Un mois pour semer.'; msg = `Tous les mois ne se ressemblent pas. Les rendez-vous d’aujourd’hui font les signatures de demain : remplis l’agenda de ${MONTHS[nmo]}.`; }
-  else { title = 'Page blanche.'; msg = `Aucune affaire enregistrée ${de(m)}. Nouveau mois, nouvelle page : à toi d’écrire ${MONTHS[nmo]}.`; }
+  if (pct >= 1.2) { title = 'Au-dessus des nuages.'; msg = `Tu as dépassé ton objectif de ${Math.round((pct - 1) * 100)} %. Ce genre de mois se prépare : garde la même énergie pour ${MONTHS[nmo]}.`; }
+  else if (pct >= 1) { title = 'Sommet atteint.'; msg = `Contrat rempli pour ${MONTHS[m]}. Prochaine course : ${MONTHS[nmo]}.`; }
+  else if (pct >= .7) { title = 'Juste sous le sommet.'; msg = `Il manquait ${fmt(goal - v)} unités. Un rendez-vous de plus et le drapeau était planté. On remet ça en ${MONTHS[nmo]}.`; }
+  else if (v > 0) { title = 'Un mois d’approche.'; msg = `Toutes les courses ne vont pas au sommet. Les rendez-vous d’aujourd’hui font les signatures de demain : remplis l’agenda de ${MONTHS[nmo]}.`; }
+  else { title = 'Jour de repos au refuge.'; msg = `Aucune affaire enregistrée ${de(m)}. On rechausse les crampons en ${MONTHS[nmo]}.`; }
 
   const r = 52, c = 2 * Math.PI * r;
   $('#letter').innerHTML = `
     <button class="letter-close" id="letter-close" aria-label="Fermer">${icon('x', 20)}</button>
-    <div class="letter-eyebrow">${icon('mail', 15)} Bilan du mois · 1er ${MONTHS[nmo]} ${ny}</div>
+    <div class="letter-eyebrow">${icon('flag', 15)} Carnet de course · 1er ${MONTHS[nmo]} ${ny}</div>
     <h2 class="letter-title" id="bilan-title">${cap1(MONTHS[m])} ${y}</h2>
     <div class="letter-hero">
       <div class="letter-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${r}" class="lr-track"/>
@@ -751,7 +807,7 @@ function celebrate(big) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const cv = $('#confetti'), ctx = cv.getContext('2d'), dpr = devicePixelRatio || 1;
   cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const colors = ['#e3bd5a', '#f6d77e', '#257de0', '#00b894', '#f47230', '#ee7fac'];
+  const colors = ['#e3bd5a', '#f6d77e', '#ffffff', '#eaf3ff', '#c9dcf2', '#b8891f'];
   const parts = Array.from({ length: big ? 160 : 70 }, () => ({
     x: innerWidth / 2 + (Math.random() - .5) * 80, y: innerHeight * .45,
     vx: (Math.random() - .5) * (big ? 14 : 9), vy: -Math.random() * (big ? 16 : 11) - 4,
