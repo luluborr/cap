@@ -1,7 +1,7 @@
 'use strict';
 
 /* ================================================================
-   Cap : suivi des unités brutes et nettes.
+   Sommet : suivi des unités brutes et nettes.
    Toutes les données restent dans le téléphone (localStorage).
    ================================================================ */
 
@@ -9,7 +9,7 @@ const KEY = 'cap-data-v1';
 const YEAR_KEY = 'cap-year';
 const STATS_KEY = 'cap-stats-seg';
 const TIERS = [8000, 10000, 12000];
-const APP_VERSION = '2026-12-14.5';
+const APP_VERSION = '2026-12-14.6';
 
 const TYPES = {
   immo:     { label: 'Dossier immo',  long: 'Dossier immobilier',        icon: 'house',     color: 'var(--c3)' },
@@ -411,7 +411,7 @@ function renderSettings() {
   const last = localStorage.getItem('cap-last-backup');
   $('#backup-hint').textContent = (last ? `Dernière sauvegarde : ${new Date(last).toLocaleDateString('fr-CH')}. ` : 'Aucune sauvegarde pour l’instant. ') +
     'Si tu effaces les données de Safari, tout part avec : fais-en une de temps en temps (Fichiers ou iCloud).';
-  $('#version-line').textContent = 'Cap · version ' + APP_VERSION;
+  $('#version-line').textContent = 'Sommet · version ' + APP_VERSION;
   renderBadgeSetting();
 }
 $('#s-goal').addEventListener('change', e => {
@@ -420,12 +420,12 @@ $('#s-goal').addEventListener('change', e => {
 $('#year-select').addEventListener('change', e => { state.year = +e.target.value; localStorage.setItem(YEAR_KEY, state.year); render(); });
 
 $('#btn-export').addEventListener('click', async () => {
-  const name = `cap-sauvegarde-${todayISO()}.json`;
+  const name = `sommet-sauvegarde-${todayISO()}.json`;
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
   const done = () => { localStorage.setItem('cap-last-backup', new Date().toISOString()); renderSettings(); };
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Sauvegarde Cap' }); done(); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file], title: 'Sauvegarde Sommet' }); done(); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name; a.click(); done();
@@ -439,7 +439,7 @@ $('#file-import').addEventListener('change', async e => {
     if (!d || !Array.isArray(d.deals)) throw new Error();
     if (!confirm(`Remplacer tes données par cette sauvegarde (${d.deals.length} affaires) ?`)) return;
     localStorage.setItem(KEY, JSON.stringify(d)); data = load(); render(); toast('Sauvegarde importée');
-  } catch (err) { toast('Ce fichier n’est pas une sauvegarde Cap'); }
+  } catch (err) { toast('Ce fichier n’est pas une sauvegarde Sommet'); }
 });
 $('#btn-reset').addEventListener('click', () => {
   if (!confirm('Effacer toutes les affaires, objectifs et unités nettes de ce téléphone ? C’est définitif.')) return;
@@ -660,7 +660,7 @@ function openBilan(y, m) {
       <div><span>Objectif ${de(nmo)}</span><strong>${fmt(nextGoal)} unités${nextSet ? '' : ' <em>(suggéré)</em>'}</strong></div>
       <button class="letter-btn" id="letter-goal">${nextSet ? 'Modifier' : 'Fixer'}</button>
     </div>
-    <div class="letter-sign">Bonne route,<br><span>Cap</span></div>`;
+    <div class="letter-sign">Bonne ascension,<br><span>Sommet</span></div>`;
   $('#bilan').hidden = false; document.body.style.overflow = 'hidden';
   localStorage.setItem('cap-bilan-' + mkey(y, m), '1');
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -698,7 +698,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ch
 
 /* ---------- Pastille sur l'icône ----------
    Compte ce qui attend : la lettre du mois pas encore lue, les unités nettes à saisir.
-   Sur iPhone, il faut que Cap soit sur l'écran d'accueil et que les notifications soient autorisées. */
+   Sur iPhone, il faut que Sommet soit sur l'écran d'accueil et que les notifications soient autorisées. */
 function pendingCount() {
   if (!data.deals.length) return 0;
   const p = prevMonth();
@@ -715,12 +715,12 @@ const isStandalone = () => matchMedia('(display-mode: standalone)').matches || n
 function renderBadgeSetting() {
   const label = $('#badge-label'), btn = $('#btn-badge');
   if (!('setAppBadge' in navigator) || !('Notification' in window)) {
-    label.textContent = isStandalone() ? 'Pastille non disponible sur cet appareil' : 'Pastille : ouvre Cap depuis l’écran d’accueil';
+    label.textContent = isStandalone() ? 'Pastille non disponible sur cet appareil' : 'Pastille : ouvre Sommet depuis l’écran d’accueil';
     btn.disabled = true; return;
   }
   btn.disabled = false;
   if (Notification.permission === 'granted') { label.textContent = 'Pastille sur l’icône activée'; btn.classList.add('on'); }
-  else if (Notification.permission === 'denied') { label.textContent = 'Pastille refusée : à autoriser dans Réglages iPhone › Notifications › Cap'; btn.disabled = true; }
+  else if (Notification.permission === 'denied') { label.textContent = 'Pastille refusée : à autoriser dans Réglages iPhone › Notifications › Sommet'; btn.disabled = true; }
   else label.textContent = 'Activer la pastille sur l’icône';
 }
 $('#btn-badge').addEventListener('click', async () => {

@@ -1,9 +1,9 @@
 BEGIN:VCALENDAR
 VERSION:2.0
-PRODID:-//Cap//Rappels//FR
+PRODID:-//Sommet//Rappels//FR
 CALSCALE:GREGORIAN
 METHOD:PUBLISH
-X-WR-CALNAME:Cap
+X-WR-CALNAME:Sommet
 BEGIN:VTIMEZONE
 TZID:Europe/Zurich
 BEGIN:DAYLIGHT
@@ -27,15 +27,15 @@ DTSTAMP:20261214T120000Z
 DTSTART;TZID=Europe/Zurich:20270101T080000
 DURATION:PT15M
 RRULE:FREQ=MONTHLY;BYMONTHDAY=1
-SUMMARY:Cap · Ta lettre du mois est prête
-DESCRIPTION:Ouvre Cap pour lire le bilan du mois écoulé\, fixer l'objecti
- f du nouveau mois et faire une sauvegarde.\nhttps://luluborr.github.io/cap
- /
+SUMMARY:Sommet · Ta lettre du mois est prête
+DESCRIPTION:Ouvre Sommet pour lire le bilan du mois écoulé\, fixer l'obje
+ ctif du nouveau mois et faire une sauvegarde.\nhttps://luluborr.github.io/
+ cap/
 URL:https://luluborr.github.io/cap/
 TRANSP:TRANSPARENT
 BEGIN:VALARM
 ACTION:DISPLAY
-DESCRIPTION:Ta lettre du mois est prête dans Cap
+DESCRIPTION:Ta lettre du mois est prête dans Sommet
 TRIGGER:PT0M
 END:VALARM
 END:VEVENT
@@ -45,14 +45,14 @@ DTSTAMP:20261214T120000Z
 DTSTART;TZID=Europe/Zurich:20261215T180000
 DURATION:PT15M
 RRULE:FREQ=MONTHLY;BYMONTHDAY=15
-SUMMARY:Cap · Saisis tes unités nettes
+SUMMARY:Sommet · Saisis tes unités nettes
 DESCRIPTION:Le décompte est arrivé avec le salaire ? Saisis les unités n
- ettes du mois précédent dans Cap.\nhttps://luluborr.github.io/cap/
+ ettes du mois précédent dans Sommet.\nhttps://luluborr.github.io/cap/
 URL:https://luluborr.github.io/cap/
 TRANSP:TRANSPARENT
 BEGIN:VALARM
 ACTION:DISPLAY
-DESCRIPTION:Décompte reçu ? Saisis tes unités nettes dans Cap
+DESCRIPTION:Décompte reçu ? Saisis tes unités nettes dans Sommet
 TRIGGER:PT0M
 END:VALARM
 END:VEVENT
