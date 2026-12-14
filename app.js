@@ -9,7 +9,7 @@ const KEY = 'cap-data-v1';
 const YEAR_KEY = 'cap-year';
 const STATS_KEY = 'cap-stats-seg';
 const TIERS = [8000, 10000, 12000];
-const APP_VERSION = '2026-12-14.3';
+const APP_VERSION = '2026-12-14.4';
 
 const TYPES = {
   immo:     { label: 'Dossier immo',  long: 'Dossier immobilier',        icon: 'house',     color: 'var(--c3)' },
@@ -173,15 +173,18 @@ function renderHome() {
     const diff = units - expected;
     const perMonth = Math.max(0, goal - units) / (12 - cm);
     html = diff >= 0
-      ? `<div class="pace-icon good">${icon('trendUp', 22)}</div><div><div class="pace-big">${fmt(diff)} unités d'avance</div><div class="pace-sub">Sur le rythme pour ${fmt(goal)}. Continue comme ça.</div></div>`
-      : `<div class="pace-icon late">${icon('trendDown', 22)}</div><div><div class="pace-big">${fmt(-diff)} unités de retard</div><div class="pace-sub">Il te faut ${fmt(perMonth)} unités par mois jusqu'en décembre.</div></div>`;
+      ? `<div class="pace-icon good">${icon('trendUp', 22)}</div><div><div class="pace-big">${fmt(diff)} unités d'avance</div><div class="pace-sub">${cheer('ahead')}</div></div>`
+      : `<div class="pace-icon late">${icon('trendDown', 22)}</div><div><div class="pace-big">${fmt(-diff)} unités de retard</div><div class="pace-sub">Il te faut ${fmt(perMonth)} unités par mois jusqu'en décembre. ${cheer('behind')}</div></div>`;
   } else if (y > cy) {
-    html = `<div class="pace-icon good">${icon('flag', 22)}</div><div><div class="pace-big">${fmt(goal / 12)} unités par mois</div><div class="pace-sub">C'est le rythme moyen pour atteindre ${fmt(goal)} en ${y}.</div></div>`;
+    html = `<div class="pace-icon good">${icon('flag', 22)}</div><div><div class="pace-big">${fmt(goal / 12)} unités par mois</div><div class="pace-sub">C'est le rythme moyen pour atteindre ${fmt(goal)} en ${y}. ${cheer('future')}</div></div>`;
   } else {
     const ok = units >= goal;
     html = `<div class="pace-icon ${ok ? 'good' : 'late'}">${icon(ok ? 'trophy' : 'flag', 22)}</div><div><div class="pace-big">${ok ? 'Objectif atteint' : 'Année terminée'}</div><div class="pace-sub">${fmt(units)} unités sur ${fmt(goal)}.</div></div>`;
   }
   $('#pace-card').innerHTML = html;
+
+  renderBadges();
+  renderReminders();
 
   // Paliers
   $('#tiers').innerHTML = TIERS.map(t => {
@@ -202,29 +205,78 @@ function dealItem(d) {
   const t = TYPES[d.type] || TYPES.other, s = SOURCES[d.source] || SOURCES.autre;
   const [yy, mm, dd] = d.date.split('-');
   const extra = d.amount ? ` · ${fmt(d.amount)}` : '';
-  return `<li class="deal" data-id="${d.id}">
+  return `<li class="deal-wrap" data-id="${d.id}">
+    <button class="deal-del" tabindex="-1">${icon('trash', 18)}<span>Supprimer</span></button>
+    <div class="deal">
     <div class="deal-icon" style="background:${t.color}">${icon(t.icon, 20)}</div>
     <div class="deal-main"><div class="deal-title">${esc(t.long)}${d.note ? ' · ' + esc(d.note) : ''}</div>
       <div class="deal-sub">${esc(s.label)} · ${+dd} ${MSHORT[+mm - 1]} ${yy}${extra}</div></div>
-    <div class="deal-units">${fmt(d.units)}<small>unités</small></div></li>`;
+    <div class="deal-units">${fmt(d.units)}<small>unités</small></div></div></li>`;
 }
 document.addEventListener('click', e => {
+  const del = e.target.closest('.deal-del');
+  if (del) { deleteDeal(del.closest('.deal-wrap').dataset.id); return; }
   const li = e.target.closest('.deal');
-  if (li) openSheet(data.deals.find(d => d.id === li.dataset.id));
+  if (!li) return;
+  const wrap = li.closest('.deal-wrap');
+  if (wrap.classList.contains('open')) { closeSwipes(); return; }
+  openSheet(data.deals.find(d => d.id === wrap.dataset.id));
 });
+
+/* Glisser une affaire vers la gauche pour la supprimer */
+function closeSwipes(except) {
+  document.querySelectorAll('.deal-wrap.open').forEach(w => { if (w !== except) { w.classList.remove('open'); w.querySelector('.deal').style.transform = ''; } });
+}
+let swipe = null;
+document.addEventListener('touchstart', e => {
+  const li = e.target.closest('.deal'); if (!li) { closeSwipes(); return; }
+  const wrap = li.closest('.deal-wrap');
+  closeSwipes(wrap);
+  swipe = { li, wrap, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, base: wrap.classList.contains('open') ? -96 : 0, dir: null };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!swipe) return;
+  const dx = e.touches[0].clientX - swipe.x, dy = e.touches[0].clientY - swipe.y;
+  if (!swipe.dir) swipe.dir = Math.abs(dx) > Math.abs(dy) + 4 ? 'h' : (Math.abs(dy) > 6 ? 'v' : null);
+  if (swipe.dir !== 'h') return;
+  swipe.dx = Math.min(0, Math.max(-140, swipe.base + dx));
+  swipe.li.style.transition = 'none';
+  swipe.li.style.transform = `translateX(${swipe.dx}px)`;
+}, { passive: true });
+document.addEventListener('touchend', () => {
+  if (!swipe) return;
+  const s = swipe; swipe = null;
+  if (s.dir !== 'h') return;
+  s.li.style.transition = '';
+  if (s.dx < -120) { deleteDeal(s.wrap.dataset.id); return; }
+  const open = s.dx < -48;
+  s.wrap.classList.toggle('open', open);
+  s.li.style.transform = open ? 'translateX(-96px)' : '';
+});
+
+function deleteDeal(id) {
+  const idx = data.deals.findIndex(d => d.id === id); if (idx < 0) return;
+  const removed = data.deals[idx];
+  data.deals.splice(idx, 1); save(); render();
+  toast('Affaire supprimée', 'Annuler', () => { data.deals.push(removed); save(); render(); toast('Affaire rétablie'); });
+}
 
 function renderDeals() {
   const y = state.year;
   $('#deals-eyebrow').textContent = 'Année ' + y;
   $('#f-type').innerHTML = `<option value="">Tous les types</option>` + Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${state.filterType === k ? 'selected' : ''}>${t.long}</option>`).join('');
   $('#f-source').innerHTML = `<option value="">Toutes les sources</option>` + Object.entries(SOURCES).map(([k, s]) => `<option value="${k}" ${state.filterSource === k ? 'selected' : ''}>${s.label}</option>`).join('');
-  const list = dealsOf(y).filter(d => (!state.filterType || d.type === state.filterType) && (!state.filterSource || d.source === state.filterSource));
+  const q = norm(state.query || '');
+  const list = dealsOf(y).filter(d => (!state.filterType || d.type === state.filterType) && (!state.filterSource || d.source === state.filterSource)
+    && (!q || norm([d.note, TYPES[d.type]?.long, TYPES[d.type]?.label, SOURCES[d.source]?.label, d.units, d.amount, fmt(d.amount), d.date].join(' ')).includes(q)));
   $('#f-count').textContent = `${list.length} affaire${list.length > 1 ? 's' : ''}`;
   $('#f-total').textContent = fmt(sum(list)) + ' unités brutes';
   $('#deal-list').innerHTML = list.map(dealItem).join('');
   document.getElementById('deals-empty')?.remove();
   if (!list.length) $('#deal-list').insertAdjacentHTML('afterend', `<div class="empty" id="deals-empty">Rien à afficher.</div>`);
 }
+const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\s'’]/g, '');
+$('#f-query').addEventListener('input', e => { state.query = e.target.value; renderDeals(); });
 $('#f-type').addEventListener('change', e => { state.filterType = e.target.value; renderDeals(); });
 $('#f-source').addEventListener('change', e => { state.filterSource = e.target.value; renderDeals(); });
 
@@ -449,6 +501,7 @@ $('#sheet-save').addEventListener('click', () => {
   const date = $('#d-date').value || todayISO();
   const year = +date.slice(0, 4), m = +date.slice(5, 7) - 1;
   const before = sum(dealsOf(year)), beforeMonth = brutByMonth(year)[m];
+  const recordBefore = bestMonth().v, streakBefore = streak();
   const isNew = !draft.id;
   const rec = { id: draft.id || uid(), type: draft.type, source: draft.source, date, units: Math.round(units),
     amount: TYPES[draft.type].amount ? num($('#d-amount').value) : null, note: $('#d-note').value.trim() };
@@ -460,24 +513,186 @@ $('#sheet-save').addEventListener('click', () => {
   render();
   const crossed = TIERS.filter(t => before < t && after >= t);
   const monthHit = target && beforeMonth < target && afterMonth >= target;
+  const newRecord = recordBefore > 0 && afterMonth > recordBefore && beforeMonth <= recordBefore;
+  const streakAfter = streak();
   if (crossed.length) { celebrate(true); toast(`Palier ${fmt(crossed[crossed.length - 1])} atteint !`); }
-  else if (monthHit) { celebrate(false); toast(`Objectif ${de(m)} atteint !`); }
+  else if (newRecord) { celebrate(true); toast(`Nouveau record : ${fmt(afterMonth)} unités en ${MONTHS[m]} !`); }
+  else if (monthHit) { celebrate(false); toast(streakAfter > 1 && streakAfter > streakBefore ? `Objectif ${de(m)} atteint · ${streakAfter} mois d'affilée !` : `Objectif ${de(m)} atteint !`); }
   else if (isNew && rec.type === 'immo') { celebrate(false); toast('Un dossier immobilier de plus !'); }
   else toast(isNew ? `+${fmt(rec.units)} unités` : 'Affaire modifiée');
   if (navigator.vibrate) navigator.vibrate(crossed.length || monthHit ? [30, 60, 30] : 20);
 });
 $('#sheet-delete').addEventListener('click', () => {
-  if (!draft?.id || !confirm('Supprimer cette affaire ?')) return;
-  data.deals = data.deals.filter(d => d.id !== draft.id); save(); hideSheets(); render(); toast('Affaire supprimée');
+  if (!draft?.id) return;
+  const id = draft.id; hideSheets(); deleteDeal(id);
 });
 
 /* ---------- Petits plaisirs ---------- */
-let toastTimer;
-function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+let toastTimer, toastFn = null;
+function toast(msg, actionLabel, fn) {
+  const t = $('#toast'); $('#toast-msg').textContent = msg; t.hidden = false;
+  const b = $('#toast-action'); b.hidden = !actionLabel; b.textContent = actionLabel || ''; toastFn = fn || null;
   t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; toastFn = null; }, actionLabel ? 5000 : 2200);
 }
+$('#toast-action').addEventListener('click', () => { const f = toastFn; $('#toast').hidden = true; toastFn = null; if (f) f(); });
+
+/* Encouragements : une phrase par jour, qui change selon le rythme */
+const CHEERS = {
+  ahead: ['Continue comme ça.', 'Tu as de la marge : profites-en pour semer.', 'Belle dynamique, garde le cap.', 'C’est le moment de demander une recommandation.', 'Le travail paie. On ne lâche rien.'],
+  behind: ['Un dossier immobilier et ça repart.', 'Une bonne semaine suffit à recoller.', 'Qui pourrais-tu relancer aujourd’hui ?', 'Pas de panique : un mois se joue souvent sur la fin.', 'Chaque rendez-vous compte.'],
+  future: ['L’année n’a pas commencé : prépare tes rendez-vous.', 'Fixe ton objectif de janvier pour démarrer fort.', 'Nouvelle année, nouveaux records.'],
+};
+function cheer(kind) {
+  const list = CHEERS[kind], d = new Date();
+  return list[(d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate()) % list.length];
+}
+
+/* ---------- Séries et records ---------- */
+function monthTotals() {
+  const t = {};
+  data.deals.forEach(d => { if (d.date) { const k = d.date.slice(0, 7); t[k] = (t[k] || 0) + (+d.units || 0); } });
+  return t;
+}
+function bestMonth(uptoKey) {
+  let best = { k: null, v: 0 };
+  Object.entries(monthTotals()).forEach(([k, v]) => { if ((!uptoKey || k <= uptoKey) && v > best.v) best = { k, v }; });
+  return best;
+}
+const keyLabel = k => { const [y, m] = k.split('-'); return `${MONTHS[+m - 1]} ${y}`; };
+/* Mois d'affilée à l'objectif, en remontant depuis le mois passé (le mois en cours compte s'il est déjà atteint) */
+function streak() {
+  const t = monthTotals(), now = new Date();
+  let y = now.getFullYear(), m = now.getMonth(), n = 0;
+  const ok = (yy, mm) => { const g = monthTarget(yy, mm); return g > 0 && (t[mkey(yy, mm)] || 0) >= g; };
+  if (ok(y, m)) n++;
+  for (let i = 0; i < 240; i++) {
+    m--; if (m < 0) { m = 11; y--; }
+    if (!ok(y, m)) break;
+    n++;
+  }
+  return n;
+}
+function renderBadges() {
+  const s = streak(), best = bestMonth();
+  let h = '';
+  if (s > 0) h += `<div class="badge flame">${icon('flame', 18)}<span><strong>${s} mois</strong> d'affilée à l'objectif</span></div>`;
+  if (best.v > 0) h += `<div class="badge gold">${icon('star', 18)}<span>Record : <strong>${fmt(best.v)}</strong> en ${keyLabel(best.k)}</span></div>`;
+  $('#badges').innerHTML = h;
+  $('#badges').hidden = !h;
+}
+
+/* ---------- Rappels : bilan du 1er, nettes du 15 ---------- */
+function prevMonth(d = new Date()) { const p = new Date(d.getFullYear(), d.getMonth() - 1, 1); return { y: p.getFullYear(), m: p.getMonth() }; }
+/* Le décompte qui arrive le 15 concerne le mois précédent */
+function netDue() {
+  const now = new Date();
+  const ref = now.getDate() >= 15 ? prevMonth(now) : prevMonth(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  const t = monthTotals();
+  if (netOf(ref.y, ref.m) != null || !t[mkey(ref.y, ref.m)]) return null;
+  return ref;
+}
+function renderReminders() {
+  const due = netDue(), r = $('#net-reminder');
+  r.hidden = !due;
+  if (due) {
+    r.innerHTML = `<span class="nr-icon">${icon('wallet', 20)}</span><span><strong>Ton décompte est arrivé ?</strong><br>Saisis les unités nettes ${de(due.m)}.</span>${icon('chevronRight', 18)}`;
+    r.onclick = () => openMonth(due.y, due.m);
+  }
+  const p = prevMonth(), t = $('#bilan-teaser'), has = monthTotals()[mkey(p.y, p.m)];
+  const seen = localStorage.getItem('cap-bilan-' + mkey(p.y, p.m));
+  t.hidden = !has || !seen || new Date().getDate() > 10;
+  if (!t.hidden) {
+    t.innerHTML = `<span class="nr-icon gold">${icon('mail', 20)}</span><span><strong>Ton bilan ${de(p.m)}</strong><br>Relire la lettre du 1er.</span>${icon('chevronRight', 18)}`;
+    t.onclick = () => openBilan(p.y, p.m);
+  }
+}
+
+/* ---------- La lettre du 1er : bilan du mois ---------- */
+function openBilan(y, m) {
+  const list = data.deals.filter(d => d.date && d.date.startsWith(mkey(y, m)));
+  const v = sum(list), goal = monthTarget(y, m), pct = goal ? v / goal : 0;
+  const pp = prevMonth(new Date(y, m, 1)), prevV = monthTotals()[mkey(pp.y, pp.m)] || 0;
+  const delta = prevV ? Math.round((v - prevV) / prevV * 100) : null;
+  const by = (dict, key) => {
+    const r = Object.keys(dict).map(k => ({ k, u: sum(list.filter(d => d[key] === k)) })).sort((a, b) => b.u - a.u)[0];
+    return r && r.u ? dict[r.k] : null;
+  };
+  const src = by(SOURCES, 'source'), typ = by(TYPES, 'type');
+  const best = bestMonth(mkey(y, m)), isRecord = v > 0 && best.k === mkey(y, m);
+  const immo = list.filter(d => d.type === 'immo').length;
+  const net = netOf(y, m);
+  const nm = new Date(y, m + 1, 1), ny = nm.getFullYear(), nmo = nm.getMonth();
+  const nextGoal = monthTarget(ny, nmo), nextSet = monthGoalSet(ny, nmo) != null;
+  const ytd = (() => { let s = 0; const t = monthTotals(); for (let i = 0; i <= m; i++) s += t[mkey(y, i)] || 0; return s; })();
+
+  let title, msg;
+  if (pct >= 1.2) { title = 'Un mois exceptionnel.'; msg = `Tu as dépassé ton objectif de ${Math.round((pct - 1) * 100)} %. Ce genre de mois se prépare : garde la même énergie pour ${MONTHS[nmo]}.`; }
+  else if (pct >= 1) { title = 'Objectif atteint.'; msg = `Contrat rempli pour ${MONTHS[m]}. Le plus dur maintenant : recommencer en ${MONTHS[nmo]}.`; }
+  else if (pct >= .7) { title = 'Pas loin du tout.'; msg = `Il manquait ${fmt(goal - v)} unités. Un rendez-vous de plus et c’était dans la poche. On remet ça en ${MONTHS[nmo]}.`; }
+  else if (v > 0) { title = 'Un mois pour semer.'; msg = `Tous les mois ne se ressemblent pas. Les rendez-vous d’aujourd’hui font les signatures de demain : remplis l’agenda de ${MONTHS[nmo]}.`; }
+  else { title = 'Page blanche.'; msg = `Aucune affaire enregistrée ${de(m)}. Nouveau mois, nouvelle page : à toi d’écrire ${MONTHS[nmo]}.`; }
+
+  const r = 52, c = 2 * Math.PI * r;
+  $('#letter').innerHTML = `
+    <button class="letter-close" id="letter-close" aria-label="Fermer">${icon('x', 20)}</button>
+    <div class="letter-eyebrow">${icon('mail', 15)} Bilan du mois · 1er ${MONTHS[nmo]} ${ny}</div>
+    <h2 class="letter-title" id="bilan-title">${cap1(MONTHS[m])} ${y}</h2>
+    <div class="letter-hero">
+      <div class="letter-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${r}" class="lr-track"/>
+        <circle cx="60" cy="60" r="${r}" class="lr-fill" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-target="${c * (1 - Math.min(pct, 1))}"/></svg>
+        <div class="lr-label">${Math.round(pct * 100)}%</div></div>
+      <div><div class="letter-num" id="letter-num">0</div><div class="letter-sub">unités brutes sur ${fmt(goal)}</div>
+        ${isRecord ? `<div class="letter-record">${icon('star', 14)} Record personnel</div>` : ''}</div>
+    </div>
+    <p class="letter-lead"><strong>${title}</strong> ${msg}</p>
+    <div class="letter-grid">
+      <div><span>Affaires signées</span><strong>${list.length}</strong>${immo ? `<em>dont ${immo} dossier${immo > 1 ? 's' : ''} immo</em>` : ''}</div>
+      <div><span>Vs ${MONTHS[pp.m]}</span><strong class="${delta == null ? '' : delta >= 0 ? 'up' : 'down'}">${delta == null ? '–' : (delta >= 0 ? '+' : '') + delta + ' %'}</strong></div>
+      <div><span>Meilleure source</span><strong>${src ? esc(src.label) : '–'}</strong></div>
+      <div><span>Meilleur type</span><strong>${typ ? esc(typ.long) : '–'}</strong></div>
+    </div>
+    <div class="letter-line"><span>Cumul ${y} à fin ${MONTHS[m]}</span><strong>${fmt(ytd)} / ${fmt(goalOf(y))}</strong></div>
+    <div class="letter-line"><span>Unités nettes ${de(m)}</span><strong>${net != null ? fmt(net) : 'le 15 ' + MONTHS[nmo]}</strong></div>
+    <div class="letter-next">
+      <div><span>Objectif ${de(nmo)}</span><strong>${fmt(nextGoal)} unités${nextSet ? '' : ' <em>(suggéré)</em>'}</strong></div>
+      <button class="letter-btn" id="letter-goal">${nextSet ? 'Modifier' : 'Fixer'}</button>
+    </div>
+    <div class="letter-sign">Bonne route,<br><span>Cap</span></div>`;
+  $('#bilan').hidden = false; document.body.style.overflow = 'hidden';
+  localStorage.setItem('cap-bilan-' + mkey(y, m), '1');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const f = $('#letter .lr-fill'); if (f) f.style.strokeDashoffset = f.dataset.target;
+    $('#letter-num').dataset.v = 0; animateNumber($('#letter-num'), v);
+  }));
+  if (pct >= 1) setTimeout(() => celebrate(pct >= 1.2 || isRecord), 450);
+  $('#letter-close').onclick = closeBilan;
+  $('#letter-goal').onclick = () => { closeBilan(); openMonth(ny, nmo); };
+}
+function closeBilan() { $('#bilan').hidden = true; document.body.style.overflow = ''; if (state.view === 'home') renderHome(); }
+$('#bilan').addEventListener('click', e => { if (e.target.id === 'bilan') closeBilan(); });
+$('#m-bilan').addEventListener('click', () => { const { y, m } = mdraft; hideSheets(); openBilan(y, m); });
+/* Le 1er (ou dès la première ouverture du mois), la lettre du mois écoulé s'ouvre toute seule */
+function maybeShowBilan() {
+  const p = prevMonth();
+  if (!data.deals.length || localStorage.getItem('cap-bilan-' + mkey(p.y, p.m))) return;
+  openBilan(p.y, p.m);
+}
+
+/* ---------- Mises à jour ---------- */
+async function checkUpdate() {
+  if (location.protocol !== 'https:') return;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const { version } = await r.json();
+    $('#update-banner').hidden = !version || version === APP_VERSION;
+  } catch (e) { /* hors ligne */ }
+}
+$('#update-banner').addEventListener('click', async () => {
+  try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); } catch (e) { /* rien */ }
+  location.reload();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUpdate(); if (state.view === 'home') renderHome(); } });
 
 function animateNumber(el, to) {
   const from = +(el.dataset.v || 0); el.dataset.v = to;
@@ -519,6 +734,11 @@ function celebrate(big) {
 state.year = defaultYear();
 hydrateIcons();
 render();
+setTimeout(() => {
+  $('#splash').classList.add('gone');
+  setTimeout(() => { $('#splash').remove(); maybeShowBilan(); }, 450);
+}, 650);
+checkUpdate();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

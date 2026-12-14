@@ -17,6 +17,10 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="splash" id="splash" aria-hidden="true">
+    <img src="icons/icon-512.png" alt="" class="splash-logo">
+    <div class="splash-name">Cap</div>
+  </div>
 
   <!-- ===== Accueil ===== -->
   <section id="view-home" class="view active">
@@ -31,6 +35,12 @@
       </label>
     </header>
 
+    <button class="update-banner" id="update-banner" hidden>
+      <span data-icon="sparkles" data-size="18"></span><span><strong>Nouvelle version disponible</strong> · touche pour mettre à jour</span>
+    </button>
+    <button class="net-reminder" id="net-reminder" hidden></button>
+    <button class="bilan-teaser" id="bilan-teaser" hidden></button>
+
     <div class="hero">
       <div class="hero-text">
         <div class="hero-label">Unités brutes <span id="hero-year"></span></div>
@@ -44,6 +54,8 @@
 
     <div class="pace-card" id="pace-card"></div>
 
+    <div class="badges" id="badges"></div>
+
     <div class="section-head"><h2>Paliers</h2></div>
     <div class="tiers" id="tiers"></div>
 
@@ -54,12 +66,17 @@
   <!-- ===== Affaires ===== -->
   <section id="view-deals" class="view">
     <header class="large-header"><div><div class="eyebrow" id="deals-eyebrow"></div><h1>Affaires</h1></div></header>
+    <div class="search-box">
+      <span data-icon="search" data-size="18"></span>
+      <input id="f-query" type="search" placeholder="Initiales, type, source, montant…" autocomplete="off" enterkeyhint="search">
+    </div>
     <div class="filter-row">
       <label class="select-pill"><select id="f-type" aria-label="Type"></select><span data-icon="chevronDown" data-size="14"></span></label>
       <label class="select-pill"><select id="f-source" aria-label="Source"></select><span data-icon="chevronDown" data-size="14"></span></label>
     </div>
     <div class="result-bar"><span id="f-count"></span><strong id="f-total"></strong></div>
     <ul class="deal-list" id="deal-list"></ul>
+    <p class="hint center">Glisse une affaire vers la gauche pour la supprimer.</p>
   </section>
 
   <!-- ===== Statistiques ===== -->
@@ -186,11 +203,17 @@
         <label class="row"><span>Objectif du mois (brutes)</span><input type="number" inputmode="numeric" id="m-goal" min="0" placeholder="0"></label>
         <label class="row"><span>Unités nettes encaissées</span><input type="number" inputmode="numeric" id="m-net" min="0" placeholder="pas encore"></label>
       </div>
-      <p class="hint">Les unités nettes se saisissent à la fin du mois, quand le décompte arrive.</p>
+      <p class="hint">Les unités nettes se saisissent le 15, quand le décompte arrive avec le salaire.</p>
+      <button class="link-btn" id="m-bilan"><span data-icon="mail" data-size="18"></span>Voir le bilan de ce mois</button>
     </div>
   </div>
 
-  <div class="toast" id="toast" hidden></div>
+  <!-- ===== Bilan du mois (la lettre du 1er) ===== -->
+  <div class="bilan-overlay" id="bilan" role="dialog" aria-modal="true" aria-labelledby="bilan-title" hidden>
+    <article class="letter" id="letter"></article>
+  </div>
+
+  <div class="toast" id="toast" hidden><span id="toast-msg"></span><button id="toast-action" hidden></button></div>
   <canvas id="confetti" aria-hidden="true"></canvas>
 
   <script src="icons.js"></script>
