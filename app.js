@@ -9,7 +9,7 @@ const KEY = 'cap-data-v1';
 const YEAR_KEY = 'cap-year';
 const STATS_KEY = 'cap-stats-seg';
 const TIERS = [8000, 10000, 12000];
-const APP_VERSION = '2026-12-14.4';
+const APP_VERSION = '2026-12-14.5';
 
 const TYPES = {
   immo:     { label: 'Dossier immo',  long: 'Dossier immobilier',        icon: 'house',     color: 'var(--c3)' },
@@ -112,6 +112,7 @@ function render() {
   if (state.view === 'deals') renderDeals();
   if (state.view === 'stats') renderStats();
   if (state.view === 'settings') renderSettings();
+  if (typeof updateBadge === 'function') updateBadge();
 }
 
 function renderYearSelect() {
@@ -411,6 +412,7 @@ function renderSettings() {
   $('#backup-hint').textContent = (last ? `Dernière sauvegarde : ${new Date(last).toLocaleDateString('fr-CH')}. ` : 'Aucune sauvegarde pour l’instant. ') +
     'Si tu effaces les données de Safari, tout part avec : fais-en une de temps en temps (Fichiers ou iCloud).';
   $('#version-line').textContent = 'Cap · version ' + APP_VERSION;
+  renderBadgeSetting();
 }
 $('#s-goal').addEventListener('change', e => {
   const v = num(e.target.value); data.settings.goals[state.year] = v ?? data.settings.defaultGoal; save(); toast('Enregistré'); renderSettings();
@@ -669,7 +671,7 @@ function openBilan(y, m) {
   $('#letter-close').onclick = closeBilan;
   $('#letter-goal').onclick = () => { closeBilan(); openMonth(ny, nmo); };
 }
-function closeBilan() { $('#bilan').hidden = true; document.body.style.overflow = ''; if (state.view === 'home') renderHome(); }
+function closeBilan() { $('#bilan').hidden = true; document.body.style.overflow = ''; if (state.view === 'home') renderHome(); updateBadge(); }
 $('#bilan').addEventListener('click', e => { if (e.target.id === 'bilan') closeBilan(); });
 $('#m-bilan').addEventListener('click', () => { const { y, m } = mdraft; hideSheets(); openBilan(y, m); });
 /* Le 1er (ou dès la première ouverture du mois), la lettre du mois écoulé s'ouvre toute seule */
@@ -692,7 +694,46 @@ $('#update-banner').addEventListener('click', async () => {
   try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); } catch (e) { /* rien */ }
   location.reload();
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUpdate(); if (state.view === 'home') renderHome(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUpdate(); if (state.view === 'home') renderHome(); updateBadge(); } });
+
+/* ---------- Pastille sur l'icône ----------
+   Compte ce qui attend : la lettre du mois pas encore lue, les unités nettes à saisir.
+   Sur iPhone, il faut que Cap soit sur l'écran d'accueil et que les notifications soient autorisées. */
+function pendingCount() {
+  if (!data.deals.length) return 0;
+  const p = prevMonth();
+  let n = netDue() ? 1 : 0;
+  if (!localStorage.getItem('cap-bilan-' + mkey(p.y, p.m)) && monthTotals()[mkey(p.y, p.m)]) n++;
+  return n;
+}
+function updateBadge() {
+  if (!('setAppBadge' in navigator)) return;
+  const n = pendingCount();
+  (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+}
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function renderBadgeSetting() {
+  const label = $('#badge-label'), btn = $('#btn-badge');
+  if (!('setAppBadge' in navigator) || !('Notification' in window)) {
+    label.textContent = isStandalone() ? 'Pastille non disponible sur cet appareil' : 'Pastille : ouvre Cap depuis l’écran d’accueil';
+    btn.disabled = true; return;
+  }
+  btn.disabled = false;
+  if (Notification.permission === 'granted') { label.textContent = 'Pastille sur l’icône activée'; btn.classList.add('on'); }
+  else if (Notification.permission === 'denied') { label.textContent = 'Pastille refusée : à autoriser dans Réglages iPhone › Notifications › Cap'; btn.disabled = true; }
+  else label.textContent = 'Activer la pastille sur l’icône';
+}
+$('#btn-badge').addEventListener('click', async () => {
+  if (!('Notification' in window)) return;
+  if (Notification.permission !== 'granted') {
+    try { await Notification.requestPermission(); } catch (e) { /* rien */ }
+  }
+  renderBadgeSetting(); updateBadge();
+  if (Notification.permission === 'granted') {
+    const n = pendingCount();
+    toast(n ? `Pastille activée : ${n} chose${n > 1 ? 's' : ''} t'attend${n > 1 ? 'ent' : ''}` : 'Pastille activée');
+  }
+});
 
 function animateNumber(el, to) {
   const from = +(el.dataset.v || 0); el.dataset.v = to;

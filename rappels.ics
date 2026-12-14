@@ -1,0 +1,59 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Cap//Rappels//FR
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Cap
+BEGIN:VTIMEZONE
+TZID:Europe/Zurich
+BEGIN:DAYLIGHT
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+TZNAME:CEST
+DTSTART:19700329T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+TZNAME:CET
+DTSTART:19701025T030000
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:cap-lettre-du-1er@luluborr.github.io
+DTSTAMP:20261214T120000Z
+DTSTART;TZID=Europe/Zurich:20270101T080000
+DURATION:PT15M
+RRULE:FREQ=MONTHLY;BYMONTHDAY=1
+SUMMARY:Cap · Ta lettre du mois est prête
+DESCRIPTION:Ouvre Cap pour lire le bilan du mois écoulé\, fixer l'objecti
+ f du nouveau mois et faire une sauvegarde.\nhttps://luluborr.github.io/cap
+ /
+URL:https://luluborr.github.io/cap/
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Ta lettre du mois est prête dans Cap
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:cap-nettes-du-15@luluborr.github.io
+DTSTAMP:20261214T120000Z
+DTSTART;TZID=Europe/Zurich:20261215T180000
+DURATION:PT15M
+RRULE:FREQ=MONTHLY;BYMONTHDAY=15
+SUMMARY:Cap · Saisis tes unités nettes
+DESCRIPTION:Le décompte est arrivé avec le salaire ? Saisis les unités n
+ ettes du mois précédent dans Cap.\nhttps://luluborr.github.io/cap/
+URL:https://luluborr.github.io/cap/
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Décompte reçu ? Saisis tes unités nettes dans Cap
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

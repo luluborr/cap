@@ -466,3 +466,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .letter-btn { border: 0; border-radius: 12px; padding: 10px 16px; font-weight: 700; color: #2a1d00; background: linear-gradient(140deg, #f0cc6b, #b8891f); }
 .letter-sign { margin-top: 22px; font-family: Georgia, "Times New Roman", serif; font-style: italic; opacity: .75; font-size: 15px; }
 .letter-sign span { font-style: normal; font-weight: 800; color: #e3bd5a; font-family: var(--font-display); letter-spacing: .02em; }
+
+/* Rappels */
+a.row { text-decoration: none; }
+.row.action:disabled { color: var(--text-3); cursor: default; }
+.row.action.on { color: var(--good); }

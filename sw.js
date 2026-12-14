@@ -1,5 +1,5 @@
 // Service worker : l'app fonctionne hors ligne après la 1re ouverture.
-const VERSION = 'cap-2026-12-14.4';
+const VERSION = 'cap-2026-12-14.5';
 const APP_FILES = ['./', 'index.html', 'styles.css', 'icons.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
